@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="英語トレーナー">
+<title>My English Trainer</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;background:#f1f5f9;color:#1e293b;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
+.sub{color:#64748b;font-size:14px;margin:0 0 14px}
+.card{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:18px;margin-bottom:14px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:600;background:#e2e8f0;color:#1e293b;cursor:pointer}
+.btn.primary{background:#4f46e5;color:#fff}
+.btn:disabled{opacity:.35}
+.btn.round{width:44px;height:44px;border-radius:50%;padding:0;font-size:20px;background:#eef2ff;color:#4338ca;flex:none}
+.file-label{display:inline-block}
+.file-label input{display:none}
+.hint{font-size:13px;color:#64748b;margin:8px 0 0;line-height:1.6}
+.err{font-size:14px;margin-top:8px;white-space:pre-wrap;color:#dc2626}
+.top{display:flex;justify-content:space-between;font-size:13px;color:#64748b;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}
+.word{font-size:36px;font-weight:800;color:#4338ca;word-break:break-word;margin:0}
+.meaning{font-size:18px;margin:10px 0 0}
+.example{font-size:20px;font-weight:600;flex:1;margin:0;line-height:1.5}
+.trans{color:#64748b;margin:10px 0 0;line-height:1.6}
+.sec{padding:16px 0;border-top:1px solid #e2e8f0}
+.sec.first{border-top:0;padding-top:6px}
+.hidden-en{filter:blur(9px);cursor:pointer;user-select:none}
+.ctrl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.ctrl .btn{flex:1}
+.ctrl .btn.primary{flex:1.6}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opts label{font-size:14px;display:flex;flex-direction:column;gap:4px}
+.opts select,.sel select{font-size:16px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;width:100%}
+.checks{display:flex;flex-direction:column;gap:10px;margin-top:14px;font-size:15px}
+.checks label{display:flex;align-items:center;gap:8px}
+.checks input{width:20px;height:20px}
+.bar{height:6px;background:#e2e8f0;border-radius:3px;margin-bottom:12px;overflow:hidden}
+.bar>div{height:100%;background:#6366f1;width:0}
+.foot{font-size:12px;color:#94a3b8;line-height:1.7}
+.sel{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sel label{font-size:14px;display:flex;flex-direction:column;gap:4px;font-weight:600}
+.stats{display:flex;gap:8px;margin-top:12px;font-size:13px;flex-wrap:wrap}
+.stats span{background:#f1f5f9;border-radius:999px;padding:4px 10px}
+.mark{display:flex;gap:8px;margin-bottom:12px}
+.mark .btn{flex:1;font-size:15px;padding:10px 8px;background:#f1f5f9}
+.mark .btn.on.focus{background:#f59e0b;color:#fff}
+.mark .btn.on.done{background:#16a34a;color:#fff}
+.empty{text-align:center;color:#64748b;padding:30px 0;line-height:1.8}
+@media(min-width:600px){.word{font-size:44px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>My English Trainer</h1>
+ <p class="sub">Excelの単語と例文を、目と耳で覚える</p>
+
+ <div class="card">
+  <label class="file-label"><span class="btn primary">📂 Excel / CSVを読み込む</span>
+   <input type="file" id="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+  <p class="hint">1行目の見出し：<b>単語｜意味｜英語例文｜例文和訳</b>（この順番）<br>対応形式：.xlsx / .csv（古い .xls は「名前を付けて保存」で .xlsx に変更）<br>ファイルは端末内だけで処理され、読み込んだ内容と「重点・勉強済み」の分類は次回も保存されます。</p>
+  <div class="err" id="err"></div>
+ </div>
+
+ <div class="card">
+  <div class="sel">
+   <label>範囲（100語ごと）<select id="block"></select></label>
+   <label>リスト<select id="list">
+     <option value="all">すべて</option><option value="new">未分類</option>
+     <option value="focus">⭐ 重点</option><option value="done">✅ 勉強済み</option></select></label>
+  </div>
+  <div class="stats" id="stats"></div>
+  <button class="btn" id="exportBtn" style="margin-top:12px;width:100%;font-size:14px">📤 いま選んでいるリストをCSVで書き出す（音声ファイル作成用）</button>
+ </div>
+
+ <div class="card">
+  <div class="top"><span id="status">学習カード</span><span id="pos"></span></div>
+  <div class="bar"><div id="prog"></div></div>
+  <div id="cardBody">
+   <div class="mark">
+    <button class="btn focus" id="mFocus">⭐ 重点</button>
+    <button class="btn done" id="mDone">✅ 勉強済み</button>
+   </div>
+   <div class="sec first">
+    <div class="row"><h2 class="word" id="word"></h2><button class="btn round" id="spkWord" aria-label="単語を読み上げる">🔊</button></div>
+    <p class="meaning" id="meaning"></p>
+   </div>
+   <div class="sec">
+    <div class="row"><p class="example" id="example"></p><button class="btn round" id="spkEx" aria-label="例文を読み上げる">🔊</button></div>
+    <p class="trans" id="trans"></p>
+   </div>
+  </div>
+  <div class="empty" id="empty" style="display:none">このリストには単語がありません。<br>「範囲」「リスト」を変更してください。</div>
+  <div class="ctrl">
+   <button class="btn" id="prev">◀ 前へ</button>
+   <button class="btn primary" id="play">▶ 連続再生</button>
+   <button class="btn" id="next">次へ ▶</button>
+  </div>
+ </div>
+
+
+ <div class="card" id="audioCard">
+  <b>🔒 ロック画面でも止まらない再生（音声ファイル）</b>
+  <p class="hint">PCで作成した音声ファイル（.wav / .mp3）を選ぶと、画面ロック中や他のアプリを開いても再生が続き、ロック画面から停止・再開・15秒戻し／進めができます。</p>
+  <label class="file-label" style="margin-top:8px"><span class="btn primary">🎵 音声ファイルを選ぶ</span>
+   <input type="file" id="audioFile" accept="audio/*,.wav,.mp3,.m4a"></label>
+  <div class="hint" id="audioName"></div>
+  <audio id="ap" controls playsinline preload="auto" style="width:100%;margin-top:10px"></audio>
+  <div class="opts" style="margin-top:12px">
+   <label>再生速度
+    <select id="aSpeed"><option value="0.8">0.8倍</option><option value="0.9">0.9倍</option><option value="1" selected>1倍</option><option value="1.1">1.1倍</option><option value="1.25">1.25倍</option></select></label>
+   <label class="checks" style="margin:0;justify-content:flex-end"><span><input type="checkbox" id="aLoop" checked> 最後まで再生したら最初から繰り返す</span></label>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="opts">
+   <label>読み上げ速度
+    <select id="speed"><option value="0.6">とてもゆっくり</option><option value="0.8">ゆっくり</option><option value="0.9" selected>少しゆっくり</option><option value="1">標準</option><option value="1.2">速い</option></select></label>
+   <label>英語の声
+    <select id="voice"></select></label>
+   <label>単語を読む回数
+    <select id="wRep"><option>1</option><option selected>2</option><option>3</option></select></label>
+   <label>例文を読む回数
+    <select id="eRep"><option>1</option><option selected>2</option><option>3</option></select></label>
+   <label style="grid-column:1/-1">リスト全体の繰り返し
+    <select id="lapMax"><option value="1">1回（最後で停止）</option><option value="2">2回</option><option value="3">3回</option><option value="5">5回</option><option value="10">10回</option><option value="0" selected>無限に繰り返す</option></select></label>
+  </div>
+  <div class="checks">
+   <label><input type="checkbox" id="shuffle"> ランダム順にする</label>
+   <label><input type="checkbox" id="readJa"> 単語の意味も日本語で読む</label>
+   <label><input type="checkbox" id="listen"> リスニングモード（英語を隠す／タップで表示）</label>
+  </div>
+ </div>
+
+ <p class="foot">上の「連続再生」は端末の音声合成を使うため、iPhoneでは画面ロックや他アプリへの切り替えで止まります。ロック中も聞きたいときは、PCで音声ファイルを作成し「ロック画面でも止まらない再生」を使ってください。PCでは ← → キーで前後、スペースキーで再生／停止、F キーで重点、D キーで勉強済みにできます。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const SAMPLE=[
+ {word:'improve',meaning:'改善する',example:'We need to improve the process.',translation:'私たちは工程を改善する必要があります。'},
+ {word:'efficient',meaning:'効率的な',example:'This is an efficient way to work.',translation:'これは効率的な作業方法です。'}
+];
+const BLOCK=100;
+
+// ==PARSER_START==
+async function inflateRaw(bytes){
+  const ds=new DecompressionStream('deflate-raw');
+  const stream=new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzip(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw new Error('xlsxファイルとして認識できません。');
+  const count=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);
+  const dec=new TextDecoder(),files={};
+  for(let n=0;n<count;n++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+    const nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nl));
+    files[name]={method,csize,lo};
+    p+=46+nl+el+cl;
+  }
+  return async name=>{
+    const f=files[name];if(!f)return null;
+    const lnl=dv.getUint16(f.lo+26,true),lel=dv.getUint16(f.lo+28,true);
+    const start=f.lo+30+lnl+lel,data=u8.subarray(start,start+f.csize);
+    const out=f.method===0?data:await inflateRaw(data);
+    return dec.decode(out);
+  };
+}
+function colIndex(ref){const m=/^[A-Z]+/i.exec(ref||'');if(!m)return 0;let n=0;for(const ch of m[0].toUpperCase())n=n*26+ch.charCodeAt(0)-64;return n-1}
+function kids(el,tag){return Array.from(el.childNodes).filter(n=>n.nodeType===1&&n.localName===tag)}
+function textOf(si){ // 振り仮名(rPh)を除いた文字列
+  let s='';
+  for(const c of Array.from(si.childNodes)){
+    if(c.nodeType!==1)continue;
+    if(c.localName==='t')s+=c.textContent;
+    else if(c.localName==='r')kids(c,'t').forEach(t=>s+=t.textContent);
+  }
+  return s;
+}
+async function parseXlsx(buf,DP){
+  const read=await unzip(buf),P=new DP();
+  const xml=async n=>{const t=await read(n);return t?P.parseFromString(t,'application/xml'):null};
+  let shared=[];
+  const ss=await xml('xl/sharedStrings.xml');
+  if(ss)shared=Array.from(ss.getElementsByTagName('si')).map(textOf);
+  let sheetPath='xl/worksheets/sheet1.xml';
+  try{
+    const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
+    const rid=wb.getElementsByTagName('sheet')[0].getAttribute('r:id');
+    for(const r of Array.from(rels.getElementsByTagName('Relationship'))){
+      if(r.getAttribute('Id')===rid){let t=r.getAttribute('Target');sheetPath=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');}
+    }
+  }catch(e){}
+  const sh=await xml(sheetPath);
+  if(!sh)throw new Error('シートを読み込めません。');
+  const rows=[];
+  for(const row of Array.from(sh.getElementsByTagName('row'))){
+    const arr=[];
+    for(const c of kids(row,'c')){
+      const t=c.getAttribute('t'),vEl=kids(c,'v')[0];let val='';
+      if(t==='s'&&vEl)val=shared[parseInt(vEl.textContent,10)]??'';
+      else if(t==='inlineStr'){const is=kids(c,'is')[0];val=is?textOf(is):''}
+      else if(vEl)val=vEl.textContent;
+      arr[colIndex(c.getAttribute('r'))]=val;
+    }
+    rows.push(Array.from(arr,v=>v??''));
+  }
+  return rows;
+}
+function parseCsv(text){
+  text=text.replace(/^\uFEFF/,'');
+  const first=text.split('\n')[0];
+  const delim=(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?'\t':',';
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===delim){row.push(cur);cur=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}
+    else cur+=ch;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row)}
+  return rows;
+}
+function rowsToCards(data){
+  data=data.filter(r=>r&&r.some(v=>String(v).trim()!==''));
+  if(!data.length)throw new Error('データが空です。');
+  const headers=data[0].map(v=>String(v).trim().toLowerCase());
+  const find=(names,d)=>{const i=headers.findIndex(h=>names.some(n=>h.includes(n)));return i<0?d:i};
+  const wi=find(['単語','english word','word'],0),mi=find(['意味','meaning','日本語訳'],1),
+        ei=find(['英語例文','英文','example','sentence'],2),ti=find(['例文和訳','日本語例文','日本語訳文','translation'],3);
+  const hasHeader=headers.some(h=>['単語','word','意味','meaning','英語例文','英文','example','sentence'].some(n=>h.includes(n)));
+  const cards=data.slice(hasHeader?1:0).map(r=>({word:String(r[wi]??'').trim(),meaning:String(r[mi]??'').trim(),example:String(r[ei]??'').trim(),translation:String(r[ti]??'').trim()})).filter(r=>r.word||r.example);
+  if(!cards.length)throw new Error('単語または例文のデータが見つかりません。');
+  return cards;
+}
+async function readFileToCards(file,DP){
+  const buf=await file.arrayBuffer();
+  const u8=new Uint8Array(buf);
+  if(u8[0]===0x50&&u8[1]===0x4B)return rowsToCards(await parseXlsx(buf,DP)); // ZIP = xlsx
+  if(u8[0]===0xD0&&u8[1]===0xCF)throw new Error('古い形式(.xls)は読み込めません。Excelで「名前を付けて保存」→「Excelブック(.xlsx)」にしてください。');
+  let text=new TextDecoder('utf-8').decode(buf);
+  if(text.includes('\uFFFD')){try{text=new TextDecoder('shift_jis').decode(buf)}catch(e){}}
+  return rowsToCards(parseCsv(text));
+}
+// ==PARSER_END==
+
+// ---------- 状態 ----------
+const SAVE_IDS=['speed','wRep','eRep','lapMax','shuffle','readJa','listen','list'];
+let cards=[],marks={},order=[],pos=0,playing=false,token=0,lap=0,voices=[],wakeLock=null,block='all';
+const lsGet=(k,d)=>{try{const s=localStorage.getItem(k);return s===null?d:JSON.parse(s)}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const s0=lsGet('ets_cards',null);
+cards=Array.isArray(s0)&&s0.length?s0:SAMPLE;
+marks=lsGet('ets_marks',{})||{};
+const settings=lsGet('ets_settings',{})||{};
+const isSample=()=>cards===SAMPLE;
+const keyOf=c=>c.word+'\u0001'+c.example;
+const statusOf=i=>marks[keyOf(cards[i])]||'new';
+const inBlock=i=>block==='all'||Math.floor(i/BLOCK)===Number(block);
+const matches=i=>inBlock(i)&&($('list').value==='all'||statusOf(i)===$('list').value);
+
+function buildOrder(keep){
+  const cur=order[pos];
+  order=[];cards.forEach((_,i)=>{if(matches(i))order.push(i)});
+  if($('shuffle').checked){for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
+  pos=keep&&cur!==undefined?Math.max(0,order.indexOf(cur)):0;
+}
+function fillBlocks(){
+  const sel=$('block');sel.innerHTML='';
+  const o=document.createElement('option');o.value='all';o.textContent='全体（'+cards.length+'語）';sel.appendChild(o);
+  if(cards.length>BLOCK){
+    for(let b=0;b*BLOCK<cards.length;b++){
+      const op=document.createElement('option');op.value=b;
+      op.textContent=(b*BLOCK+1)+'〜'+Math.min((b+1)*BLOCK,cards.length);sel.appendChild(op);
+    }
+  }
+  const valid=block==='all'||(cards.length>BLOCK&&Number(block)*BLOCK<cards.length);
+  if(!valid)block='all';
+  sel.value=String(block);
+}
+function updateCounts(){
+  const c={new:0,focus:0,done:0};
+  cards.forEach((_,i)=>{if(inBlock(i))c[statusOf(i)]++});
+  const all=c.new+c.focus+c.done;
+  const names={all:'すべて',new:'未分類',focus:'⭐ 重点',done:'✅ 勉強済み'};
+  const cnt={all,new:c.new,focus:c.focus,done:c.done};
+  Array.from($('list').options).forEach(op=>{op.textContent=names[op.value]+'（'+cnt[op.value]+'）'});
+  $('stats').innerHTML='<span>この範囲 '+all+'語</span><span>未分類 '+c.new+'</span><span>⭐ 重点 '+c.focus+'</span><span>✅ 済み '+c.done+'</span>';
+}
+function render(){
+  const has=order.length>0,i=order[pos],c=has?cards[i]:{};
+  $('cardBody').style.display=has?'':'none';$('empty').style.display=has?'none':'';
+  $('word').textContent=c.word||'';$('meaning').textContent=c.meaning||'';
+  $('example').textContent=c.example||'';$('trans').textContent=c.translation||'';
+  $('pos').textContent=has?(pos+1)+' / '+order.length:'0 / 0';
+  $('prog').style.width=has?((pos+1)/order.length*100)+'%':'0';
+  const st=has?statusOf(i):'new';
+  $('mFocus').classList.toggle('on',st==='focus');$('mDone').classList.toggle('on',st==='done');
+  $('mFocus').textContent=st==='focus'?'⭐ 重点（解除）':'⭐ 重点にする';
+  $('mDone').textContent=st==='done'?'✅ 勉強済み（解除）':'✅ 勉強済みにする';
+  const hide=$('listen').checked;
+  ['word','example'].forEach(id=>$(id).classList.toggle('hidden-en',hide));
+  $('prev').disabled=!has||pos===0;$('next').disabled=!has||pos>=order.length-1;
+  $('play').disabled=!has;$('play').textContent=playing?'⏸ 停止':'▶ 連続再生';
+  const lm=Number($('lapMax').value);
+  $('status').textContent=(isSample()?'学習カード（サンプル）':'学習カード')+(playing?(' ／ '+(lap+1)+(lm?'/'+lm:'')+'周目'):'');
+  updateCounts();
+}
+function refilter(){stopAll();buildOrder(false);render()}
+
+// ---------- 分類 ----------
+function setMark(type){
+  if(!order.length)return;
+  const i=order[pos],k=keyOf(cards[i]);
+  if(marks[k]===type)delete marks[k];else marks[k]=type;
+  lsSet('ets_marks',marks);
+  if(!playing&&!matches(i)){ // 現在のリストから外れたら一覧から除く
+    order.splice(pos,1);if(pos>=order.length)pos=Math.max(0,order.length-1);
+  }
+  render();
+}
+// ---------- 音声 ----------
+function loadVoices(){
+  voices=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'));
+  const sel=$('voice'),prevName=(voices[sel.value]&&voices[sel.value].name)||localStorage.getItem('ets_voice');
+  sel.innerHTML='';
+  voices.sort((a,b)=>(b.lang==='en-US')-(a.lang==='en-US')||a.name.localeCompare(b.name));
+  voices.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});
+  if(!voices.length){const o=document.createElement('option');o.textContent='標準の声';sel.appendChild(o)}
+  const idx=voices.findIndex(v=>v.name===prevName);
+  if(idx>=0)sel.value=idx;
+}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.addEventListener('voiceschanged',loadVoices)}
+else $('err').textContent='このブラウザーは音声読み上げに対応していません。';
+$('voice').addEventListener('change',()=>{const v=voices[$('voice').value];if(v)localStorage.setItem('ets_voice',v.name)});
+
+function speakOnce(text,lang){
+  return new Promise(res=>{
+    if(!text||!('speechSynthesis' in window))return res();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=lang;u.rate=Number($('speed').value);
+    if(lang==='en-US'){const v=voices[$('voice').value];if(v){u.voice=v;u.lang=v.lang}}
+    else{const jv=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('ja'));if(jv)u.voice=jv}
+    window._utt=u; // iOSでの途中終了(GC)対策
+    let done=false;const fin=()=>{if(!done){done=true;clearInterval(t);res()}};
+    u.onend=fin;u.onerror=fin;
+    const t=setInterval(()=>{if(!speechSynthesis.speaking&&!speechSynthesis.pending)fin()},700);
+    speechSynthesis.speak(u);
+  });
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function cancelSpeech(){token++;if('speechSynthesis' in window)speechSynthesis.cancel()}
+function stopAll(){playing=false;cancelSpeech();releaseLock()}
+function pauseAudio(){try{$('ap').pause()}catch(e){}}
+async function speakOne(text){if(!order.length)return;pauseAudio();stopAll();lap=0;render();await speakOnce(text,'en-US')}
+
+async function playLoop(){
+  const my=++token;
+  while(playing&&my===token){
+    const c=cards[order[pos]];
+    if(!c){playing=false;break}
+    for(let i=0;i<Number($('wRep').value)&&playing&&my===token;i++){await speakOnce(c.word,'en-US');await sleep(350)}
+    if($('readJa').checked&&playing&&my===token){await speakOnce(c.meaning,'ja-JP');await sleep(250)}
+    for(let i=0;i<Number($('eRep').value)&&playing&&my===token;i++){await speakOnce(c.example,'en-US');await sleep(500)}
+    if(!(playing&&my===token))break;
+    await sleep(500);
+    if(pos<order.length-1)pos++;
+    else{ // リストの最後まで再生した
+      lap++;
+      const lm=Number($('lapMax').value);
+      if(lm>0&&lap>=lm){playing=false;break}
+      buildOrder(false); // 分類の変更を反映して先頭から
+      if(!order.length){playing=false;break}
+    }
+    render();
+  }
+  if(my===token){playing=false;lap=0;releaseLock();render()}
+}
+async function acquireLock(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
+function releaseLock(){try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null}
+function togglePlay(){
+  if(playing){stopAll();lap=0;render()}
+  else{if(!order.length)return;pauseAudio();playing=true;lap=0;render();acquireLock();playLoop()}
+}
+function go(d){
+  const np=pos+d;if(np<0||np>=order.length)return;
+  const was=playing;cancelSpeech();playing=false;pos=np;render();
+  if(was){playing=true;render();playLoop()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stopAll();lap=0;render()}});
+
+// ---------- 画面操作 ----------
+$('play').onclick=togglePlay;
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('spkWord').onclick=()=>{const c=cards[order[pos]];if(c)speakOne(c.word)};
+$('spkEx').onclick=()=>{const c=cards[order[pos]];if(c)speakOne(c.example)};
+$('mFocus').onclick=()=>setMark('focus');$('mDone').onclick=()=>setMark('done');
+$('block').onchange=()=>{block=$('block').value;settings.block=block;lsSet('ets_settings',settings);refilter()};
+$('list').onchange=refilter;
+$('shuffle').onchange=()=>{if(!playing){buildOrder(true);render()}};
+$('listen').onchange=render;$('lapMax').onchange=render;
+['word','example'].forEach(id=>$(id).addEventListener('click',()=>$(id).classList.remove('hidden-en')));
+document.addEventListener('keydown',e=>{
+  if(/SELECT|INPUT/.test(e.target.tagName))return;
+  if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);
+  else if(e.key===' '){e.preventDefault();togglePlay()}
+  else if(e.key==='f'||e.key==='F')setMark('focus');
+  else if(e.key==='d'||e.key==='D')setMark('done');
+});
+SAVE_IDS.forEach(id=>{
+  const el=$(id);
+  el.addEventListener('change',()=>{settings[id]=el.type==='checkbox'?el.checked:el.value;lsSet('ets_settings',settings)});
+});
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  stopAll();lap=0;$('err').textContent='';
+  try{
+    cards=await readFileToCards(f,DOMParser);
+    lsSet('ets_cards',cards);
+    block='all';settings.block='all';lsSet('ets_settings',settings);
+    fillBlocks();buildOrder(false);render();
+    $('err').style.color='#16a34a';
+    $('err').textContent=cards.length+'件の単語を読み込みました'+(cards.length>BLOCK?'（'+Math.ceil(cards.length/BLOCK)+'個の範囲に分割）':'')+'。';
+  }catch(err){
+    $('err').style.color='#dc2626';
+    $('err').textContent='読み込みに失敗しました。\n'+err.message+'\n列は「単語・意味・英語例文・例文和訳」の順にしてください。';
+  }
+  e.target.value='';
+});
+
+// ---------- CSV書き出し ----------
+function exportCsv(){
+  if(!order.length)return;
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const out=[['単語','意味','英語例文','例文和訳']];
+  [...order].sort((a,b)=>a-b).forEach(i=>{const c=cards[i];out.push([c.word,c.meaning,c.example,c.translation])});
+  const text='\uFEFF'+out.map(r=>r.map(q).join(',')).join('\r\n');
+  const range=block==='all'?'all':((Number(block)*BLOCK+1)+'-'+Math.min((Number(block)+1)*BLOCK,cards.length));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  a.download='trainer_'+$('list').value+'_'+range+'.csv';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+$('exportBtn').onclick=exportCsv;
+
+// ---------- 音声ファイル再生（ロック画面対応） ----------
+const ap=$('ap');let audioUrl=null;
+function setupMediaSession(title){
+  if(!('mediaSession' in navigator))return;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:'My English Trainer'})}catch(e){}
+  const h=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
+  h('play',()=>ap.play());h('pause',()=>ap.pause());
+  h('seekbackward',d=>{ap.currentTime=Math.max(0,ap.currentTime-((d&&d.seekOffset)||15))});
+  h('seekforward',d=>{ap.currentTime=Math.min(ap.duration||1e9,ap.currentTime+((d&&d.seekOffset)||15))});
+  h('seekto',d=>{if(d&&d.seekTime!=null)ap.currentTime=d.seekTime});
+}
+$('audioFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  stopAll();lap=0;render();
+  if(audioUrl)URL.revokeObjectURL(audioUrl);
+  audioUrl=URL.createObjectURL(f);
+  ap.src=audioUrl;ap.loop=$('aLoop').checked;
+  $('audioName').textContent='読み込み済み：'+f.name;
+  setupMediaSession(f.name);
+  e.target.value='';
+});
+ap.addEventListener('loadedmetadata',()=>{ap.playbackRate=Number($('aSpeed').value)});
+ap.addEventListener('play',()=>{stopAll();lap=0;render()}); // 端末の音声合成とは同時に再生しない
+$('aSpeed').addEventListener('change',()=>{ap.playbackRate=Number($('aSpeed').value);settings.aSpeed=$('aSpeed').value;lsSet('ets_settings',settings)});
+$('aLoop').addEventListener('change',()=>{ap.loop=$('aLoop').checked;settings.aLoop=$('aLoop').checked;lsSet('ets_settings',settings)});
+if(settings.aSpeed!==undefined)$('aSpeed').value=settings.aSpeed;
+if(settings.aLoop!==undefined)$('aLoop').checked=!!settings.aLoop;
+ap.loop=$('aLoop').checked;
+
+// ---------- 起動 ----------
+SAVE_IDS.forEach(id=>{
+  if(settings[id]===undefined)return;
+  const el=$(id);if(el.type==='checkbox')el.checked=!!settings[id];else el.value=settings[id];
+});
+if(settings.block!==undefined)block=settings.block;
+fillBlocks();buildOrder(false);render();
+</script>
+</body>
+</html>
