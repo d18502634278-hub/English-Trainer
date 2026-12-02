@@ -26,6 +26,7 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
 .word{font-size:36px;font-weight:800;color:#4338ca;word-break:break-word;margin:0}
 .meaning{font-size:18px;margin:10px 0 0}
 .example{font-size:20px;font-weight:600;flex:1;margin:0;line-height:1.5}
+.noex{color:#94a3b8;font-weight:400;font-size:15px}
 .trans{color:#64748b;margin:10px 0 0;line-height:1.6}
 .sec{padding:16px 0;border-top:1px solid #e2e8f0}
 .sec.first{border-top:0;padding-top:6px}
@@ -35,7 +36,7 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
 .ctrl .btn.primary{flex:1.6}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .opts label{font-size:14px;display:flex;flex-direction:column;gap:4px}
-.opts select,.sel select{font-size:16px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;width:100%}
+select{font-size:16px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;width:100%}
 .checks{display:flex;flex-direction:column;gap:10px;margin-top:14px;font-size:15px}
 .checks label{display:flex;align-items:center;gap:8px}
 .checks input{width:20px;height:20px}
@@ -51,6 +52,9 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
 .mark .btn.on.focus{background:#f59e0b;color:#fff}
 .mark .btn.on.done{background:#16a34a;color:#fff}
 .empty{text-align:center;color:#64748b;padding:30px 0;line-height:1.8}
+.map{margin-top:14px;padding-top:14px;border-top:1px solid #e2e8f0}
+.map .sel{grid-template-columns:1fr 1fr}
+.preview{font-size:13px;background:#f8fafc;border-radius:10px;padding:10px;margin-top:10px;line-height:1.6;word-break:break-word}
 @media(min-width:600px){.word{font-size:44px}}
 </style>
 </head>
@@ -62,8 +66,20 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
  <div class="card">
   <label class="file-label"><span class="btn primary">📂 Excel / CSVを読み込む</span>
    <input type="file" id="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
-  <p class="hint">1行目の見出し：<b>単語｜意味｜英語例文｜例文和訳</b>（この順番）<br>対応形式：.xlsx / .csv（古い .xls は「名前を付けて保存」で .xlsx に変更）<br>ファイルは端末内だけで処理され、読み込んだ内容と「重点・勉強済み」の分類は次回も保存されます。</p>
+  <p class="hint">見出しの名前から「英単語・意味・英語例文・例文和訳」の列を自動で判定します（No.や品詞などの列があっても大丈夫です）。<br>対応形式：.xlsx / .csv（古い .xls は「名前を付けて保存」で .xlsx に変更）<br>ファイルは端末内だけで処理され、読み込んだ内容と「重点・勉強済み」の分類は次回も保存されます。</p>
   <div class="err" id="err"></div>
+  <div class="map" id="mapBox" style="display:none">
+   <b style="font-size:15px">列の割り当て（自動判定が違う場合は変更）</b>
+   <div class="sel" style="margin-top:10px">
+    <label>シート<select id="mSheet"></select></label>
+    <label>見出しの行<select id="mHead"></select></label>
+    <label>英単語<select id="mWord"></select></label>
+    <label>意味<select id="mMeaning"></select></label>
+    <label>英語例文<select id="mExample"></select></label>
+    <label>例文和訳<select id="mTrans"></select></label>
+   </div>
+   <div class="preview" id="mPreview"></div>
+  </div>
  </div>
 
  <div class="card">
@@ -102,7 +118,6 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
   </div>
  </div>
 
-
  <div class="card" id="audioCard">
   <b>🔒 ロック画面でも止まらない再生（音声ファイル）</b>
   <p class="hint">PCで作成した音声ファイル（.wav / .mp3）を選ぶと、画面ロック中や他のアプリを開いても再生が続き、ロック画面から停止・再開・15秒戻し／進めができます。</p>
@@ -113,7 +128,7 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
   <div class="opts" style="margin-top:12px">
    <label>再生速度
     <select id="aSpeed"><option value="0.8">0.8倍</option><option value="0.9">0.9倍</option><option value="1" selected>1倍</option><option value="1.1">1.1倍</option><option value="1.25">1.25倍</option></select></label>
-   <label class="checks" style="margin:0;justify-content:flex-end"><span><input type="checkbox" id="aLoop" checked> 最後まで再生したら最初から繰り返す</span></label>
+   <label style="justify-content:flex-end;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="aLoop" checked style="width:20px;height:20px"> 最後まで再生したら繰り返す</label>
   </div>
  </div>
 
@@ -137,7 +152,7 @@ h1{font-size:24px;color:#3730a3;margin:8px 0 2px}
   </div>
  </div>
 
- <p class="foot">上の「連続再生」は端末の音声合成を使うため、iPhoneでは画面ロックや他アプリへの切り替えで止まります。ロック中も聞きたいときは、PCで音声ファイルを作成し「ロック画面でも止まらない再生」を使ってください。PCでは ← → キーで前後、スペースキーで再生／停止、F キーで重点、D キーで勉強済みにできます。</p>
+ <p class="foot">「連続再生」は端末の音声合成を使うため、iPhoneでは画面ロックや他アプリへの切り替えで止まります。ロック中も聞きたいときは、PCで音声ファイルを作成し「ロック画面でも止まらない再生」を使ってください。PCでは ← → キーで前後、スペースキーで再生／停止、F キーで重点、D キーで勉強済みにできます。</p>
 </div>
 
 <script>
@@ -178,6 +193,7 @@ async function unzip(buf){
   };
 }
 function colIndex(ref){const m=/^[A-Z]+/i.exec(ref||'');if(!m)return 0;let n=0;for(const ch of m[0].toUpperCase())n=n*26+ch.charCodeAt(0)-64;return n-1}
+function colName(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
 function kids(el,tag){return Array.from(el.childNodes).filter(n=>n.nodeType===1&&n.localName===tag)}
 function textOf(si){ // 振り仮名(rPh)を除いた文字列
   let s='';
@@ -188,35 +204,45 @@ function textOf(si){ // 振り仮名(rPh)を除いた文字列
   }
   return s;
 }
+// すべてのシートを [{name, rows}] で返す
 async function parseXlsx(buf,DP){
   const read=await unzip(buf),P=new DP();
   const xml=async n=>{const t=await read(n);return t?P.parseFromString(t,'application/xml'):null};
   let shared=[];
   const ss=await xml('xl/sharedStrings.xml');
   if(ss)shared=Array.from(ss.getElementsByTagName('si')).map(textOf);
-  let sheetPath='xl/worksheets/sheet1.xml';
-  try{
-    const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
-    const rid=wb.getElementsByTagName('sheet')[0].getAttribute('r:id');
-    for(const r of Array.from(rels.getElementsByTagName('Relationship'))){
-      if(r.getAttribute('Id')===rid){let t=r.getAttribute('Target');sheetPath=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');}
-    }
-  }catch(e){}
-  const sh=await xml(sheetPath);
-  if(!sh)throw new Error('シートを読み込めません。');
-  const rows=[];
-  for(const row of Array.from(sh.getElementsByTagName('row'))){
-    const arr=[];
-    for(const c of kids(row,'c')){
-      const t=c.getAttribute('t'),vEl=kids(c,'v')[0];let val='';
-      if(t==='s'&&vEl)val=shared[parseInt(vEl.textContent,10)]??'';
-      else if(t==='inlineStr'){const is=kids(c,'is')[0];val=is?textOf(is):''}
-      else if(vEl)val=vEl.textContent;
-      arr[colIndex(c.getAttribute('r'))]=val;
-    }
-    rows.push(Array.from(arr,v=>v??''));
+  const sheets=[];
+  const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
+  const relMap={};
+  if(rels)for(const r of Array.from(rels.getElementsByTagName('Relationship'))){
+    const t=r.getAttribute('Target');relMap[r.getAttribute('Id')]=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');
   }
-  return rows;
+  if(wb)for(const s of Array.from(wb.getElementsByTagName('sheet'))){
+    const rid=s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    if(relMap[rid])sheets.push({name:s.getAttribute('name')||'Sheet',path:relMap[rid]});
+  }
+  if(!sheets.length)sheets.push({name:'Sheet1',path:'xl/worksheets/sheet1.xml'});
+  const out=[];
+  for(const s of sheets){
+    const sh=await xml(s.path);if(!sh)continue;
+    const rows=[];
+    for(const row of Array.from(sh.getElementsByTagName('row'))){
+      const arr=[];
+      for(const c of kids(row,'c')){
+        const t=c.getAttribute('t'),vEl=kids(c,'v')[0];let val='';
+        if(t==='s'&&vEl)val=shared[parseInt(vEl.textContent,10)]??'';
+        else if(t==='inlineStr'){const is=kids(c,'is')[0];val=is?textOf(is):''}
+        else if(vEl)val=vEl.textContent;
+        arr[colIndex(c.getAttribute('r'))]=val;
+      }
+      const rn=parseInt(row.getAttribute('r'),10);
+      const vals=Array.from(arr,v=>v??'');
+      if(rn>0&&rn-1>=rows.length){while(rows.length<rn-1)rows.push([]);rows.push(vals)}else rows.push(vals);
+    }
+    out.push({name:s.name,rows});
+  }
+  if(!out.length)throw new Error('シートを読み込めません。');
+  return out;
 }
 function parseCsv(text){
   text=text.replace(/^\uFEFF/,'');
@@ -234,32 +260,85 @@ function parseCsv(text){
   if(cur!==''||row.length){row.push(cur);rows.push(row)}
   return rows;
 }
-function rowsToCards(data){
-  data=data.filter(r=>r&&r.some(v=>String(v).trim()!==''));
-  if(!data.length)throw new Error('データが空です。');
-  const headers=data[0].map(v=>String(v).trim().toLowerCase());
-  const find=(names,d)=>{const i=headers.findIndex(h=>names.some(n=>h.includes(n)));return i<0?d:i};
-  const wi=find(['単語','english word','word'],0),mi=find(['意味','meaning','日本語訳'],1),
-        ei=find(['英語例文','英文','example','sentence'],2),ti=find(['例文和訳','日本語例文','日本語訳文','translation'],3);
-  const hasHeader=headers.some(h=>['単語','word','意味','meaning','英語例文','英文','example','sentence'].some(n=>h.includes(n)));
-  const cards=data.slice(hasHeader?1:0).map(r=>({word:String(r[wi]??'').trim(),meaning:String(r[mi]??'').trim(),example:String(r[ei]??'').trim(),translation:String(r[ti]??'').trim()})).filter(r=>r.word||r.example);
-  if(!cards.length)throw new Error('単語または例文のデータが見つかりません。');
-  return cards;
+// ---- 見出しから列を判定 ----
+const RULES={
+  word:   {names:['英単語','単語','見出し語','word','vocabulary','english'],exc:['例文','訳','意味','フレーズ','一覧','sentence','example','meaning','japanese']},
+  example:{names:['英語例文','英文','例文','フレーズ','example','sentence','phrase'],exc:['訳','和','日本語','japanese','translation']},
+  meaning:{names:['意味','meaning','訳語','日本語訳','和訳','japanese'],exc:['例文','フレーズ','文','sentence','example']},
+  trans:  {names:['例文和訳','例文訳','和訳','日本語訳','訳','translation','japanese'],exc:[]}
+};
+const norm=v=>String(v??'').trim().toLowerCase();
+function headerScore(row){
+  if(!row)return 0;let s=0;
+  for(const h of row.map(norm)){if(h&&Object.values(RULES).some(r=>r.names.some(n=>h.includes(n))))s++}
+  return s;
 }
-async function readFileToCards(file,DP){
+function detectHeaderRow(rows){ // 先頭10行で見出しらしい行を探す（-1=見出しなし）
+  let best=-1,bs=0;
+  for(let i=0;i<Math.min(10,rows.length);i++){const s=headerScore(rows[i]);if(s>bs){bs=s;best=i}}
+  return bs>=2?best:(bs===1&&best===0&&rows.length>1?0:-1);
+}
+function looksEnglishSentence(v){v=String(v||'').trim();return v.length>=8&&/ /.test(v)&&/^[\x20-\x7E\u2018\u2019\u201C\u201D\u00C0-\u00FF–—…]+$/.test(v)}
+function hasJapanese(v){return /[\u3040-\u30FF\u4E00-\u9FFF]/.test(String(v||''))}
+function detectMapping(rows,headRow){
+  const width=Math.max(0,...rows.slice(0,200).map(r=>r?r.length:0));
+  const map={word:-1,meaning:-1,example:-1,trans:-1};
+  if(headRow<0)return {word:0,meaning:1,example:2,trans:3};
+  const h=(rows[headRow]||[]).map(norm),used=new Set();
+  const pick=key=>{
+    const r=RULES[key];
+    for(const n of r.names)for(let i=0;i<h.length;i++){
+      if(used.has(i)||!h[i])continue;
+      if(h[i].includes(n)&&!r.exc.some(e=>h[i].includes(e))){used.add(i);return i}
+    }
+    return -1;
+  };
+  map.word=pick('word');map.example=pick('example');map.meaning=pick('meaning');map.trans=pick('trans');
+  // 見出しで見つからない場合は中身から推定
+  const data=rows.slice(headRow+1,headRow+101);
+  const rate=(i,fn)=>{let n=0,t=0;for(const r of data){const v=r&&r[i];if(String(v||'').trim()){t++;if(fn(v))n++}}return t?n/t:0};
+  if(map.example<0){
+    let bi=-1,bv=0.4;
+    for(let i=0;i<width;i++){if(used.has(i))continue;const v=rate(i,looksEnglishSentence);if(v>bv){bv=v;bi=i}}
+    if(bi>=0){map.example=bi;used.add(bi)}
+  }
+  if(map.word<0){
+    let bi=-1,bv=0.5;
+    for(let i=0;i<width;i++){if(used.has(i))continue;const v=rate(i,x=>/^[A-Za-z][A-Za-z\-' .éè]*$/.test(String(x).trim())&&String(x).trim().split(' ').length<=3);if(v>bv){bv=v;bi=i}}
+    if(bi>=0){map.word=bi;used.add(bi)}
+  }
+  return map;
+}
+function buildCards(rows,headRow,map){
+  const g=(r,i)=>i<0?'':String((r&&r[i])??'').trim();
+  return rows.slice(headRow+1).map(r=>({word:g(r,map.word),meaning:g(r,map.meaning),example:g(r,map.example),translation:g(r,map.trans)})).filter(c=>c.word||c.example);
+}
+// ファイル → {sheets:[{name,rows}]}
+async function readWorkbook(file,DP){
   const buf=await file.arrayBuffer();
   const u8=new Uint8Array(buf);
-  if(u8[0]===0x50&&u8[1]===0x4B)return rowsToCards(await parseXlsx(buf,DP)); // ZIP = xlsx
+  if(u8[0]===0x50&&u8[1]===0x4B)return await parseXlsx(buf,DP); // ZIP = xlsx
   if(u8[0]===0xD0&&u8[1]===0xCF)throw new Error('古い形式(.xls)は読み込めません。Excelで「名前を付けて保存」→「Excelブック(.xlsx)」にしてください。');
   let text=new TextDecoder('utf-8').decode(buf);
   if(text.includes('\uFFFD')){try{text=new TextDecoder('shift_jis').decode(buf)}catch(e){}}
-  return rowsToCards(parseCsv(text));
+  return [{name:'CSV',rows:parseCsv(text)}];
+}
+function bestSheet(sheets){ // 見出しの一致が多く、例文が取れるシートを選ぶ
+  let bi=0,bs=-1;
+  sheets.forEach((s,i)=>{
+    const hr=detectHeaderRow(s.rows);const m=detectMapping(s.rows,hr);
+    const cards=buildCards(s.rows,hr,m);
+    const sc=(hr>=0?headerScore(s.rows[hr]):0)*1000+cards.filter(c=>c.example).length+cards.length*0.01;
+    if(sc>bs){bs=sc;bi=i}
+  });
+  return bi;
 }
 // ==PARSER_END==
 
 // ---------- 状態 ----------
 const SAVE_IDS=['speed','wRep','eRep','lapMax','shuffle','readJa','listen','list'];
 let cards=[],marks={},order=[],pos=0,playing=false,token=0,lap=0,voices=[],wakeLock=null,block='all';
+let wbSheets=null,curSheet=0,curHead=-1,curMap=null;
 const lsGet=(k,d)=>{try{const s=localStorage.getItem(k);return s===null?d:JSON.parse(s)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const s0=lsGet('ets_cards',null);
@@ -304,7 +383,10 @@ function render(){
   const has=order.length>0,i=order[pos],c=has?cards[i]:{};
   $('cardBody').style.display=has?'':'none';$('empty').style.display=has?'none':'';
   $('word').textContent=c.word||'';$('meaning').textContent=c.meaning||'';
-  $('example').textContent=c.example||'';$('trans').textContent=c.translation||'';
+  if(c.example){$('example').textContent=c.example;$('example').classList.remove('noex')}
+  else{$('example').textContent='（この単語には例文がありません）';$('example').classList.add('noex')}
+  $('spkEx').disabled=!c.example;
+  $('trans').textContent=c.translation||'';
   $('pos').textContent=has?(pos+1)+' / '+order.length:'0 / 0';
   $('prog').style.width=has?((pos+1)/order.length*100)+'%':'0';
   const st=has?statusOf(i):'new';
@@ -312,7 +394,8 @@ function render(){
   $('mFocus').textContent=st==='focus'?'⭐ 重点（解除）':'⭐ 重点にする';
   $('mDone').textContent=st==='done'?'✅ 勉強済み（解除）':'✅ 勉強済みにする';
   const hide=$('listen').checked;
-  ['word','example'].forEach(id=>$(id).classList.toggle('hidden-en',hide));
+  $('word').classList.toggle('hidden-en',hide);
+  $('example').classList.toggle('hidden-en',hide&&!!c.example);
   $('prev').disabled=!has||pos===0;$('next').disabled=!has||pos>=order.length-1;
   $('play').disabled=!has;$('play').textContent=playing?'⏸ 停止':'▶ 連続再生';
   const lm=Number($('lapMax').value);
@@ -320,6 +403,54 @@ function render(){
   updateCounts();
 }
 function refilter(){stopAll();buildOrder(false);render()}
+
+// ---------- 列の割り当て ----------
+function fillSel(id,items,val){
+  const s=$(id);s.innerHTML='';
+  items.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)});
+  s.value=String(val);
+}
+function showMapping(){
+  const rows=wbSheets[curSheet].rows;
+  fillSel('mSheet',wbSheets.map((s,i)=>[i,s.name]),curSheet);
+  const heads=[[-1,'見出しなし']];
+  for(let i=0;i<Math.min(10,rows.length);i++)heads.push([i,(i+1)+'行目：'+(rows[i]||[]).filter(v=>String(v).trim()).slice(0,3).join(' / ').slice(0,30)]);
+  fillSel('mHead',heads,curHead);
+  const width=Math.max(4,...rows.slice(0,200).map(r=>r?r.length:0));
+  const hr=rows[curHead]||[];
+  const cols=[[-1,'（なし）']];
+  for(let i=0;i<width;i++){
+    const label=curHead>=0?String(hr[i]??'').trim():String(((rows[0]||[])[i])??'').trim();
+    cols.push([i,colName(i)+'列'+(label?'：'+label.slice(0,20):'')]);
+  }
+  fillSel('mWord',cols,curMap.word);fillSel('mMeaning',cols,curMap.meaning);
+  fillSel('mExample',cols,curMap.example);fillSel('mTrans',cols,curMap.trans);
+  $('mapBox').style.display='';
+}
+function applyMapping(msg){
+  const rows=wbSheets[curSheet].rows;
+  const built=buildCards(rows,curHead,curMap);
+  if(!built.length){
+    $('err').style.color='#dc2626';$('err').textContent='この割り当てでは単語が見つかりません。シート・見出しの行・列を確認してください。';
+    $('mPreview').textContent='';return;
+  }
+  cards=built;lsSet('ets_cards',cards);
+  block='all';settings.block='all';lsSet('ets_settings',settings);
+  fillBlocks();buildOrder(false);render();
+  const exN=cards.filter(c=>c.example).length;
+  $('err').style.color=exN?'#16a34a':'#b45309';
+  $('err').textContent=(msg||'')+cards.length+'語を読み込みました（例文あり '+exN+'語）'+(cards.length>BLOCK?'。'+Math.ceil(cards.length/BLOCK)+'個の範囲に分割しました':'')+'。'+(exN?'':'\n例文が見つかりません。下の「英語例文」の列を選び直してください。');
+  const c=cards.find(x=>x.example)||cards[0];
+  $('mPreview').innerHTML='';
+  [['英単語',c.word],['意味',c.meaning],['英語例文',c.example],['例文和訳',c.translation]].forEach(([k,v])=>{
+    const d=document.createElement('div');d.textContent=k+'：'+(v||'（空）');$('mPreview').appendChild(d);
+  });
+}
+$('mSheet').onchange=()=>{stopAll();curSheet=Number($('mSheet').value);const rows=wbSheets[curSheet].rows;curHead=detectHeaderRow(rows);curMap=detectMapping(rows,curHead);showMapping();applyMapping()};
+$('mHead').onchange=()=>{stopAll();curHead=Number($('mHead').value);curMap=detectMapping(wbSheets[curSheet].rows,curHead);showMapping();applyMapping()};
+[['mWord','word'],['mMeaning','meaning'],['mExample','example'],['mTrans','trans']].forEach(([id,k])=>{
+  $(id).onchange=()=>{stopAll();curMap[k]=Number($(id).value);applyMapping()};
+});
 
 // ---------- 分類 ----------
 function setMark(type){
@@ -365,7 +496,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function cancelSpeech(){token++;if('speechSynthesis' in window)speechSynthesis.cancel()}
 function stopAll(){playing=false;cancelSpeech();releaseLock()}
 function pauseAudio(){try{$('ap').pause()}catch(e){}}
-async function speakOne(text){if(!order.length)return;pauseAudio();stopAll();lap=0;render();await speakOnce(text,'en-US')}
+async function speakOne(text){if(!order.length||!text)return;pauseAudio();stopAll();lap=0;render();await speakOnce(text,'en-US')}
 
 async function playLoop(){
   const my=++token;
@@ -374,7 +505,7 @@ async function playLoop(){
     if(!c){playing=false;break}
     for(let i=0;i<Number($('wRep').value)&&playing&&my===token;i++){await speakOnce(c.word,'en-US');await sleep(350)}
     if($('readJa').checked&&playing&&my===token){await speakOnce(c.meaning,'ja-JP');await sleep(250)}
-    for(let i=0;i<Number($('eRep').value)&&playing&&my===token;i++){await speakOnce(c.example,'en-US');await sleep(500)}
+    if(c.example)for(let i=0;i<Number($('eRep').value)&&playing&&my===token;i++){await speakOnce(c.example,'en-US');await sleep(500)}
     if(!(playing&&my===token))break;
     await sleep(500);
     if(pos<order.length-1)pos++;
@@ -428,15 +559,14 @@ $('file').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   stopAll();lap=0;$('err').textContent='';
   try{
-    cards=await readFileToCards(f,DOMParser);
-    lsSet('ets_cards',cards);
-    block='all';settings.block='all';lsSet('ets_settings',settings);
-    fillBlocks();buildOrder(false);render();
-    $('err').style.color='#16a34a';
-    $('err').textContent=cards.length+'件の単語を読み込みました'+(cards.length>BLOCK?'（'+Math.ceil(cards.length/BLOCK)+'個の範囲に分割）':'')+'。';
+    wbSheets=await readWorkbook(f,DOMParser);
+    curSheet=bestSheet(wbSheets);
+    const rows=wbSheets[curSheet].rows;
+    curHead=detectHeaderRow(rows);curMap=detectMapping(rows,curHead);
+    showMapping();applyMapping(wbSheets.length>1?'シート「'+wbSheets[curSheet].name+'」から':'');
   }catch(err){
     $('err').style.color='#dc2626';
-    $('err').textContent='読み込みに失敗しました。\n'+err.message+'\n列は「単語・意味・英語例文・例文和訳」の順にしてください。';
+    $('err').textContent='読み込みに失敗しました。\n'+err.message;
   }
   e.target.value='';
 });
